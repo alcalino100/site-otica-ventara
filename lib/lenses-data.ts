@@ -30,6 +30,11 @@ export interface AdminLensItem {
   showInGeneralCatalog?: boolean;
   showInColorSection?: boolean;
   colorSectionOrder?: number;
+  /**
+   * Recursos marcados no admin para o filtro "recursos desejados" do site.
+   * Quando definido, vale no lugar da dedução automática pelo texto da lente.
+   */
+  featureFilters?: LensFeatureFilter[];
 }
 
 export interface ColoredLensPreset {
@@ -980,6 +985,15 @@ function normalizeLensText(value: string): string {
 
 /** Recursos de uma lente, deduzidos do nome, do tratamento e da lista de diferenciais. */
 export function getLensFeatures(lens: AdminLensItem): Set<LensFeatureFilter> {
+  if (Array.isArray(lens.featureFilters)) {
+    const picked = lens.featureFilters.filter((f) => LENS_FEATURE_FILTERS.some((x) => x.id === f && f !== "sem-tratamento"));
+    return new Set<LensFeatureFilter>(picked.length ? picked : ["sem-tratamento"]);
+  }
+  return detectLensFeatures(lens);
+}
+
+/** Dedução automática pelo nome, tratamento e diferenciais (usada enquanto o admin não marcar nada). */
+export function detectLensFeatures(lens: AdminLensItem): Set<LensFeatureFilter> {
   const text = normalizeLensText([lens.name, lens.treatment, ...(lens.features || [])].join(" | "));
   const found = new Set<LensFeatureFilter>();
   if (/antirreflex|anti-reflex|\bar\b/.test(text)) found.add("antirreflexo");
