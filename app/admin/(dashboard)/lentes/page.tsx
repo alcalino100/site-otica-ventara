@@ -35,6 +35,10 @@ import {
 import {
   AdminLensItem,
   DEFAULT_LENSES,
+  LENS_FEATURE_FILTERS,
+  detectLensFeatures,
+  getLensFeatures,
+  LensFeatureFilter,
   isLensInColorSection,
   isLensInGeneralCatalog,
 } from "@/lib/lenses-data";
@@ -4402,6 +4406,49 @@ export default function AdminLensesPage() {
                   />
                   <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
                 </label>
+              </div>
+
+              {/* Recursos para o filtro do site */}
+              <div className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 space-y-2" data-testid="admin-lens-features">
+                <div>
+                  <span className="text-slate-200 font-semibold block text-xs">Recursos desta lente (filtro &quot;Selecione os recursos desejados&quot;)</span>
+                  <span className="text-[11px] text-slate-400">
+                    Marque o que esta lente tem. É isto que aparece quando o cliente filtra por Filtro Azul, Antirreflexo ou Fotossensível na página /lentes. Nenhum marcado = &quot;Sem tratamento&quot;.
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {LENS_FEATURE_FILTERS.filter((f) => f.id !== "sem-tratamento").map((f) => {
+                    const current = getLensFeatures(selectedLens);
+                    const on = current.has(f.id);
+                    return (
+                      <label key={f.id} className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs cursor-pointer ${on ? "border-amber-400 bg-amber-500/15 text-amber-100" : "border-slate-700 text-slate-300"}`}>
+                        <input
+                          type="checkbox"
+                          data-testid={`admin-lens-feature-${f.id}`}
+                          checked={on}
+                          onChange={(e) => {
+                            const base = [...current].filter((x) => x !== "sem-tratamento") as LensFeatureFilter[];
+                            const next = e.target.checked ? [...base, f.id] : base.filter((x) => x !== f.id);
+                            setSelectedLens({ ...selectedLens, featureFilters: next });
+                          }}
+                        />
+                        {f.label}
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  {Array.isArray(selectedLens.featureFilters) ? (
+                    <>
+                      Definido manualmente.{" "}
+                      <button type="button" className="underline text-slate-300" onClick={() => setSelectedLens({ ...selectedLens, featureFilters: undefined })}>
+                        Voltar ao automático
+                      </button>
+                    </>
+                  ) : (
+                    <>Automático (pelo nome e tratamento): {[...detectLensFeatures(selectedLens)].map((f) => LENS_FEATURE_FILTERS.find((x) => x.id === f)?.label).join(", ")}. Marque ou desmarque para definir manualmente.</>
+                  )}
+                </p>
               </div>
 
               {/* Toggle de Badge de Desconto */}
