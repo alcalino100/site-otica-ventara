@@ -31,6 +31,13 @@ export const ZENTARA_OPTIONS: ZentaraOption[] = [
   { id: "zentara-174", name: "Zentara 1.74", index: "1.74", tagline: "Ultrafina: a lente mais fina para graus elevados", highlights: SPECS, badge: "Zentara", imageUrl: ZENTARA_DEFAULT_IMAGE, priceCents: null, oldPriceCents: null, featured: true, active: true },
 ];
 
+export const hasDiscount = (o: Pick<ZentaraOption, "priceCents" | "oldPriceCents">) =>
+  !!o.priceCents && !!o.oldPriceCents && o.oldPriceCents > o.priceCents;
+
+/** Percentual de desconto calculado dos dois preços (atualiza sozinho quando os valores mudam). */
+export const discountPercent = (o: Pick<ZentaraOption, "priceCents" | "oldPriceCents">) =>
+  hasDiscount(o) ? Math.max(1, Math.round(((o.oldPriceCents! - o.priceCents!) / o.oldPriceCents!) * 100)) : 0;
+
 export const formatBRL = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /** Converte "299,90" / "R$ 1.299,90" / "299.9" em centavos; vazio vira null; inválido vira undefined. */

@@ -103,3 +103,19 @@ test("desktop: 3 cartões lado a lado alinhados; slider da home funciona", async
   await range.fill("20");
   await expect(range).toHaveValue("20");
 });
+
+test("slider acompanha o dedo/mouse e mostra a dica até a primeira interação", async ({ page }) => {
+  await page.addInitScript(consent);
+  await page.goto("/zentara");
+  const sl = page.getByTestId("cmp-hidrofobico");
+  await sl.scrollIntoViewIfNeeded();
+  await expect(sl.locator("[data-testid$='-dica']")).toBeVisible();
+  const b = (await sl.boundingBox())!;
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.5, { steps: 6 });
+  await page.mouse.up();
+  const v = Number(await sl.locator("input[type=range]").inputValue());
+  expect(v).toBeGreaterThan(70);
+  await expect(sl.locator("[data-testid$='-dica']")).toHaveCount(0);
+});

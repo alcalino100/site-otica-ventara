@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { ExternalLink, ImagePlus, Loader2 } from "lucide-react";
 import { adminRequest } from "@/lib/admin-fetch";
-import { formatBRL, parseBRLToCents, ZENTARA_DEFAULT_IMAGE, type ZentaraOption } from "@/lib/zentara-options";
+import { discountPercent, formatBRL, parseBRLToCents, ZENTARA_DEFAULT_IMAGE, type ZentaraOption } from "@/lib/zentara-options";
 
 interface Draft extends Omit<ZentaraOption, "priceCents" | "oldPriceCents" | "highlights"> {
   price: string;
@@ -86,7 +86,7 @@ export default function AdminZentaraPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Lentes Zentara</h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">Edite os três cartões de compra da página /zentara: preço promocional (roxo), preço antigo (riscado), foto, selo e especificações.</p>
+          <p className="mt-1 max-w-2xl text-sm text-slate-400">Edite os três cartões de compra da página /zentara: preço promocional, preço antigo (riscado, com o % de desconto calculado sozinho), foto, selo e especificações.</p>
         </div>
         <a href="/zentara" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 text-sm text-white hover:bg-white/5">
           Ver página <ExternalLink size={14} />
@@ -135,7 +135,7 @@ export default function AdminZentaraPage() {
                 <div><label className={label}>Preço antigo (R$)</label><input className={field} inputMode="decimal" placeholder="499,90" value={d.oldPrice} onChange={(e) => update(d.id, { oldPrice: e.target.value })} data-testid={`adm-antigo-${d.index}`} /></div>
               </div>
               <p className="text-xs text-slate-500">
-                No site: {o ? <s className="text-slate-300">{formatBRL(o)}</s> : null} {p ? <b className="text-violet-300">{formatBRL(p)}</b> : "Consulte o valor"}
+                No site: {o ? <s className="text-slate-300">{formatBRL(o)}</s> : null} {p ? <b className="text-white">{formatBRL(p)}</b> : "Consulte o valor"}{p && o && o > p ? <span className="ml-2 rounded-full bg-fuchsia-500/90 px-2 py-0.5 text-[10px] font-bold text-white" data-testid={`adm-desconto-${d.index}`}>{discountPercent({ priceCents: p, oldPriceCents: o })}% OFF</span> : null}
               </p>
             </section>
           );

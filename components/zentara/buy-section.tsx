@@ -1,7 +1,7 @@
 import { CheckCircle2, MessageCircle, Sparkles } from "lucide-react";
 import { optimizedImgProps } from "@/lib/image-url";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
-import { formatBRL, type ZentaraOption } from "@/lib/zentara-options";
+import { discountPercent, formatBRL, hasDiscount, type ZentaraOption } from "@/lib/zentara-options";
 
 /** Cartões de compra Zentara (editáveis em /admin/zentara): 3 em linha no desktop; 2 + 1 centralizado no celular. */
 export function ZentaraBuySection({ options }: { options: ZentaraOption[] }) {
@@ -34,11 +34,14 @@ export function ZentaraBuySection({ options }: { options: ZentaraOption[] }) {
                 ))}
               </ul>
               <div className="mt-auto pt-4">
-                {o.oldPriceCents && o.priceCents && o.oldPriceCents > o.priceCents ? (
-                  <div className="text-xs text-white sm:text-sm" data-testid={`zentara-preco-antigo-${o.index}`}><span className="text-slate-400">De </span><s>{formatBRL(o.oldPriceCents)}</s></div>
+                {hasDiscount(o) ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-white sm:text-sm" data-testid={`zentara-preco-antigo-${o.index}`}>
+                    <span><span className="text-slate-400">De </span><s>{formatBRL(o.oldPriceCents!)}</s></span>
+                    <span className="rounded-full bg-fuchsia-500/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white sm:text-xs" data-testid={`zentara-desconto-${o.index}`}>{discountPercent(o)}% OFF</span>
+                  </div>
                 ) : null}
-                <div className="text-xl font-extrabold text-fuchsia-300 [text-shadow:0_0_14px_rgba(217,70,239,0.9)] sm:text-3xl" data-testid={`zentara-preco-${o.index}`}>
-                  {o.priceCents ? formatBRL(o.priceCents) : <span className="text-sm font-semibold text-fuchsia-200 sm:text-base">Consulte o valor</span>}
+                <div className="mt-1 text-2xl font-extrabold text-white sm:text-3xl" data-testid={`zentara-preco-${o.index}`}>
+                  {o.priceCents ? formatBRL(o.priceCents) : <span className="text-sm font-semibold text-slate-300 sm:text-base">Consulte o valor</span>}
                 </div>
                 <a
                   href={buildWhatsAppUrl(`Olá! Tenho interesse nas lentes ${o.name}${o.priceCents ? ` (${formatBRL(o.priceCents)})` : ""}. Pode me ajudar com o pedido?`)}
