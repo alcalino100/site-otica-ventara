@@ -44,6 +44,7 @@ test("cliente edita no admin e a /zentara reflete (preço, riscado, selo, specs,
     await expect(page.getByTestId("zentara-preco-antigo-1.56")).toContainText("399,90");
     const old = await page.getByTestId("zentara-preco-antigo-1.56").locator("s").evaluate((e) => getComputedStyle(e).textDecorationLine);
     expect(old).toBe("line-through");
+    await expect(page.getByTestId("zentara-desconto-1.56")).toHaveText("38% OFF");
     await expect(page.getByTestId("zentara-opcao-1.56")).toContainText("Top");
     await expect(page.getByTestId("zentara-opcao-1.56")).toContainText("Spec B");
     await expect(page.getByTestId("zentara-opcao-1.67")).toHaveCount(0);
