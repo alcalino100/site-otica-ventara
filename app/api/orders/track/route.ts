@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rate-limit";
+import { normalizeCustomCode } from "@/lib/order-code";
 import { DEMO_ORDERS, buildTrackingPayload } from "@/lib/orders-tracker";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export async function GET(req: NextRequest) {
     const matchingDemo = Object.values(DEMO_ORDERS).find(
       (d: any) =>
         d.reference_code?.toUpperCase() === query ||
+        (d as any).custom_code?.toUpperCase() === query ||
         d.id === query ||
         (d.customer_document && d.customer_document.replace(/[^\w]/g, "") === cleanDoc) ||
         (d.customer_phone && d.customer_phone.replace(/[^\w]/g, "") === cleanDoc)
@@ -69,6 +71,17 @@ export async function GET(req: NextRequest) {
         .eq("reference_code", query)
         .maybeSingle();
       order = data;
+    } else if (!isDocument && !isPhone && normalizeCustomCode(query)) {
+      // Código curto definido no admin. Limite mais rígido: é curto e não deve ser "adivinhável".
+      if (!rateLimit(`track-code:${ip}`, { maxTokens: 10, intervalMs: 60000 }).success) {
+        return NextResponse.json({ error: "Muitas consultas. Aguarde um instante e tente novamente." }, { status: 429 });
+      }
+      const { data } = await adminSupabase
+        .from("orders")
+        .select("*, items:order_items(*)")
+        .ilike("custom_code", query)
+        .limit(1);
+      order = data && data.length > 0 ? data[0] : null;
     } else if (isDocument || isPhone) {
       const column = isDocument ? "customer_document" : "customer_phone";
       const { data } = await adminSupabase

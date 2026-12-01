@@ -187,6 +187,8 @@ export interface Order {
   customer_email: string;
   customer_phone: string;
   customer_document: string | null;
+  /** Código curto de acompanhamento definido no admin (opcional). */
+  custom_code?: string | null;
   shipping_address: ShippingAddress | null;
   subtotal_in_cents: number;
   shipping_fee_in_cents: number;
