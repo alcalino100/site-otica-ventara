@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderCodeEditor } from "@/components/admin/order-code-editor";
 import React, { useState, useEffect } from "react";
 import {
   ShoppingCart,
@@ -365,7 +366,8 @@ export default function AdminOrdersPage() {
       o.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       o.customer_email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       o.customer_phone.includes(searchQuery) ||
-      doc.includes(searchQuery);
+      doc.includes(searchQuery) ||
+      (o.custom_code || "").toLowerCase() === searchQuery.trim().toLowerCase();
 
     const pickup = isPickupOrder(o);
 
@@ -537,6 +539,11 @@ export default function AdminOrdersPage() {
                     <tr key={order.id} className="hover:bg-white/[0.02]">
                       <td className="py-3.5 px-4 font-mono text-amber-300 font-semibold">
                         {order.reference_code}
+                        <OrderCodeEditor
+                          orderId={order.id}
+                          code={order.custom_code}
+                          onSaved={(c) => setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, custom_code: c } : o)))}
+                        />
                       </td>
 
                       <td className="py-3.5 px-4">

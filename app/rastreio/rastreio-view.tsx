@@ -233,7 +233,7 @@ export function RastreioView({ content }: RastreioViewProps) {
             </div>
             <input
               type="text"
-              placeholder="Digite o código do pedido (ex: VEN-2611-A1B2C3), CPF ou telefone completo"
+              placeholder="Digite o código do seu pedido (ex: 142301)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className={`flex-1 bg-transparent px-2 py-2 text-xs sm:text-sm focus:outline-none uppercase font-mono ${inputClass}`}
@@ -256,7 +256,7 @@ export function RastreioView({ content }: RastreioViewProps) {
 
           {/* Dica de busca */}
           <p className="text-center text-[11px] text-slate-400">
-            Insira o código do pedido (ex: enviado no seu WhatsApp) ou os 11 dígitos do seu CPF cadastrado.
+            Use o código que enviamos no seu WhatsApp. Se preferir, também aceitamos o código completo do pedido, o CPF ou o telefone cadastrado.
           </p>
         </div>
 
