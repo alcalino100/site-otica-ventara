@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { PrescriptionFinder } from "./prescription-finder";
 import Link from "next/link";
 import {
   FlaskConical,
@@ -71,6 +72,7 @@ export function LensesPricingSection({
   const [lensesSection, setLensesSection] = useState<LensesSectionSettings | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [selectedFeatures, setSelectedFeatures] = useState<LensFeatureFilter[]>([]);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -284,6 +286,17 @@ export function LensesPricingSection({
 
         {/* 4. SEÇÃO DO CATÁLOGO COM FILTROS EM PÍLULA, CONTROLE DE MODO (CARROSSEL OU GRADE) */}
         <div className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-10 space-y-6 sm:space-y-8">
+          {/* Prescrição: o cliente informa o grau e a lista abaixo já vem filtrada */}
+          <PrescriptionFinder
+            whatsappNumber={cleanWhatsAppNumber}
+            onApply={({ category, features }) => {
+              setActiveCategory(category);
+              setSelectedFeatures(features);
+              setIsExpanded(true);
+              setTimeout(() => gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+            }}
+          />
+
           {/* Barra Superior: Filtros em Pílulas e Botões de Modo de Exibição */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             {/* Divisão principal: Visão Simples x Multifocal (clicar de novo volta para todas) */}
@@ -371,7 +384,7 @@ export function LensesPricingSection({
           </div>
 
           {/* ÁREA DOS CARDS: GRADE COMPLETA COM "EMPURRAR PRA BAIXO" (RECOLHER / EXPANDIR COM DEGRADÊ) */}
-          <div className="relative">
+          <div className="relative scroll-mt-24" ref={gridRef}>
             <div>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
                 {activeCategory !== "marcas" && filteredLenses.length === 0 && (

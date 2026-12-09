@@ -1,0 +1,100 @@
+import type { LensFeatureFilter } from "@/lib/lenses-data";
+
+/** Um olho (ou uma distância) da receita; campos como o cliente digita (ex.: "-2,50"). */
+export interface RxEye { sph: string; cyl: string; axis: string; dp: string; add?: string }
+export interface Prescription { farOD: RxEye; farOE: RxEye; nearOD: RxEye; nearOE: RxEye }
+
+export const emptyEye = (): RxEye => ({ sph: "", cyl: "", axis: "", dp: "", add: "" });
+export const emptyPrescription = (): Prescription => ({ farOD: emptyEye(), farOE: emptyEye(), nearOD: emptyEye(), nearOE: emptyEye() });
+
+/** "-2,50" / "+1.25" / "" -> número; vazio -> null; inválido -> NaN. */
+export function parseDiopter(input: string | undefined): number | null {
+  const t = (input ?? "").trim().replace(",", ".").replace(/\s/g, "");
+  if (t === "" || t === "-" || t === "+") return null;
+  if (!/^[+-]?\d{1,2}(\.\d{1,2})?$/.test(t)) return Number.NaN;
+  return Number(t);
+}
+
+export interface Recommendation {
+  ok: boolean;
+  errors: string[];
+  category: "visao-simples" | "multifocal";
+  categoryReason: string;
+  /** Índice sugerido (espessura) pelo pior meridiano. */
+  suggestedIndex: "1.56" | "1.67" | "1.74";
+  indexReason: string;
+  worstPower: number;
+  notes: string[];
+}
+
+const hasAny = (e: RxEye) => [e.sph, e.cyl, e.axis].some((v) => (v ?? "").trim() !== "");
+
+/**
+ * Indicação de APOIO (não substitui avaliação nem receita):
+ * - Adição (ADD) ou receita de perto diferente da de longe => multifocal; só longe/perto => visão simples.
+ * - Espessura pelo pior meridiano (|esférico| e |esférico + cilíndrico|): até 4 => 1.56; 4 a 6 => 1.67; acima de 6 => 1.74.
+ */
+export function recommendFromPrescription(rx: Prescription): Recommendation {
+  const errors: string[] = [];
+  const check = (label: string, e: RxEye) => {
+    const sph = parseDiopter(e.sph), cyl = parseDiopter(e.cyl), add = parseDiopter(e.add), axis = parseDiopter(e.axis);
+    if (Number.isNaN(sph) || (sph !== null && Math.abs(sph) > 20)) errors.push(`${label}: esférico inválido (use algo como -2,50).`);
+    if (Number.isNaN(cyl) || (cyl !== null && Math.abs(cyl) > 10)) errors.push(`${label}: cilíndrico inválido (use algo como -0,75).`);
+    if (Number.isNaN(add) || (add !== null && (add < 0 || add > 4))) errors.push(`${label}: adição inválida (normalmente entre +0,75 e +3,50).`);
+    if (Number.isNaN(axis) || (axis !== null && (axis < 0 || axis > 180))) errors.push(`${label}: eixo deve ficar entre 0 e 180.`);
+    if (cyl !== null && cyl !== 0 && !Number.isNaN(cyl) && (axis === null || Number.isNaN(axis))) errors.push(`${label}: informe o eixo do cilíndrico.`);
+  };
+  check("Longe O.D.", rx.farOD); check("Longe O.E.", rx.farOE);
+  check("Perto O.D.", rx.nearOD); check("Perto O.E.", rx.nearOE);
+
+  const far = hasAny(rx.farOD) || hasAny(rx.farOE);
+  const near = hasAny(rx.nearOD) || hasAny(rx.nearOE);
+  const adds = [rx.farOD.add, rx.farOE.add, rx.nearOD.add, rx.nearOE.add].map(parseDiopter).filter((v): v is number => v !== null && !Number.isNaN(v) && v > 0);
+  if (!far && !near) errors.push("Preencha pelo menos o grau de um dos olhos.");
+
+  const sphOf = (e: RxEye) => parseDiopter(e.sph);
+  const nearDiffers = (a: RxEye, b: RxEye) => hasAny(b) && hasAny(a) && sphOf(a) !== sphOf(b);
+  const multifocal = adds.length > 0 || (far && near && (nearDiffers(rx.farOD, rx.nearOD) || nearDiffers(rx.farOE, rx.nearOE)));
+
+  const eyes = (far ? [rx.farOD, rx.farOE] : [rx.nearOD, rx.nearOE]).filter(hasAny);
+  let worst = 0;
+  for (const e of eyes) {
+    const s = parseDiopter(e.sph), c = parseDiopter(e.cyl);
+    const sv = Number.isNaN(s) ? 0 : s ?? 0, cv = Number.isNaN(c) ? 0 : c ?? 0;
+    worst = Math.max(worst, Math.abs(sv), Math.abs(sv + cv));
+  }
+  const suggestedIndex = worst > 6 ? "1.74" : worst > 4 ? "1.67" : "1.56";
+  const indexReason = worst > 6
+    ? "Grau alto: o índice 1.74 deixa a lente bem mais fina e leve."
+    : worst > 4
+      ? "Grau médio/alto: o índice 1.67 deixa a lente mais fina e leve."
+      : "Grau baixo/médio: o índice 1.56 atende bem, com ótimo custo-benefício.";
+
+  const notes: string[] = [];
+  if (eyes.some((e) => { const c = parseDiopter(e.cyl); return c !== null && !Number.isNaN(c) && c !== 0; })) notes.push("Sua receita tem astigmatismo (cilíndrico): o técnico confere o eixo e a montagem.");
+  if (multifocal) notes.push("Para multifocal, a altura de montagem (medida no seu rosto com a armação) é essencial. O técnico faz isso na loja.");
+  if (worst > 6) notes.push("Graus altos pedem conferência técnica da armação e do diâmetro da lente.");
+
+  return {
+    ok: errors.length === 0,
+    errors,
+    category: multifocal ? "multifocal" : "visao-simples",
+    categoryReason: multifocal
+      ? adds.length ? "Sua receita tem adição (ADD): indicamos lentes multifocais." : "Sua receita tem graus diferentes para longe e perto: indicamos lentes multifocais."
+      : far ? "Sua receita é para longe: indicamos lentes de visão simples." : "Sua receita é só para perto: indicamos lentes de visão simples.",
+    suggestedIndex,
+    indexReason,
+    worstPower: Math.round(worst * 100) / 100,
+    notes,
+  };
+}
+
+export function prescriptionSummary(rx: Prescription): string {
+  const f = (e: RxEye) => [e.sph && `Esf ${e.sph}`, e.cyl && `Cil ${e.cyl}`, e.axis && `Eixo ${e.axis}`, e.dp && `DP ${e.dp}`, e.add && `ADD ${e.add}`].filter(Boolean).join(", ");
+  return [["Longe O.D.", rx.farOD], ["Longe O.E.", rx.farOE], ["Perto O.D.", rx.nearOD], ["Perto O.E.", rx.nearOE]]
+    .map(([l, e]) => (f(e as RxEye) ? `${l}: ${f(e as RxEye)}` : ""))
+    .filter(Boolean)
+    .join("\n");
+}
+
+export type { LensFeatureFilter };
