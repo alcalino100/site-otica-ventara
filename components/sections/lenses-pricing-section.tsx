@@ -293,8 +293,8 @@ export function LensesPricingSection({
               setActiveCategory(category);
               setSelectedFeatures(features);
               setIsExpanded(true);
-              setTimeout(() => gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
             }}
+            onViewLenses={() => gridRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}
           />
 
           {/* Barra Superior: Filtros em Pílulas e Botões de Modo de Exibição */}

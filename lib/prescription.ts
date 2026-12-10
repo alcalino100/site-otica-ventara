@@ -15,6 +15,21 @@ export function parseDiopter(input: string | undefined): number | null {
   return Number(t);
 }
 
+/** Eixo do cilíndrico: inteiro de 0 a 180 (aceita até 3 dígitos); vazio -> null; inválido -> NaN. */
+export function parseAxis(input: string | undefined): number | null {
+  const t = (input ?? "").trim().replace(/\s/g, "");
+  if (t === "") return null;
+  if (!/^\d{1,3}$/.test(t)) return Number.NaN;
+  return Number(t);
+}
+
+/** Alterna o sinal de um grau digitado: "" -> "-", "-2,50" -> "+2,50", "2,50" -> "-2,50". */
+export function toggleSign(input: string): string {
+  const t = (input ?? "").trim();
+  const rest = t.replace(/^[+-]/, "");
+  return (t.startsWith("-") ? "+" : "-") + rest;
+}
+
 export interface Recommendation {
   ok: boolean;
   errors: string[];
@@ -37,7 +52,7 @@ const hasAny = (e: RxEye) => [e.sph, e.cyl, e.axis].some((v) => (v ?? "").trim()
 export function recommendFromPrescription(rx: Prescription): Recommendation {
   const errors: string[] = [];
   const check = (label: string, e: RxEye) => {
-    const sph = parseDiopter(e.sph), cyl = parseDiopter(e.cyl), axis = parseDiopter(e.axis);
+    const sph = parseDiopter(e.sph), cyl = parseDiopter(e.cyl), axis = parseAxis(e.axis);
     if (Number.isNaN(sph) || (sph !== null && Math.abs(sph) > 20)) errors.push(`${label}: esférico inválido (use algo como -2,50).`);
     if (Number.isNaN(cyl) || (cyl !== null && Math.abs(cyl) > 10)) errors.push(`${label}: cilíndrico inválido (use algo como -0,75).`);
     if (Number.isNaN(axis) || (axis !== null && (axis < 0 || axis > 180))) errors.push(`${label}: eixo deve ficar entre 0 e 180.`);
