@@ -55,10 +55,10 @@ export function PrescriptionFinder({
   const input = "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-1 py-1.5 text-center text-xs sm:rounded-xl sm:px-2 sm:py-2 sm:text-sm text-slate-900 placeholder:text-slate-300 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-200";
 
   return (
-    <form onSubmit={submit} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-8" data-testid="prescription-finder" aria-label="Prescrição de lentes">
+    <form onSubmit={submit} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-8" data-testid="prescription-finder" aria-label="Qual é o seu grau? Prescrição de lentes">
       <div className="text-center">
-        <h3 className="text-xl font-light text-slate-900 sm:text-4xl"><span className="font-bold">Prescrição</span> de Lentes</h3>
-        <p className="mt-1 text-xs text-slate-500 sm:mt-2 sm:text-base">Informe seu grau para encontrarmos a melhor lente para você.</p>
+        <h3 className="text-xl font-light text-slate-900 sm:text-4xl" data-testid="rx-title"><span className="font-bold">Qual é o seu grau?</span></h3>
+        <p className="mt-1 text-xs text-slate-500 sm:mt-2 sm:text-base" data-testid="rx-subtitle">Informe sua dioptria (o seu grau) para indicarmos as melhores lentes para você.</p>
         <div className="mx-auto mt-3 h-0.5 w-16 bg-slate-900" />
       </div>
 
