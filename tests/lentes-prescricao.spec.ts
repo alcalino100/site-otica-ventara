@@ -15,7 +15,7 @@ test("regras: longe só = visão simples; ADD = multifocal; espessura por grau",
   let r = recommendFromPrescription(a);
   expect(r.ok).toBe(true); expect(r.category).toBe("visao-simples"); expect(r.suggestedIndex).toBe("1.56");
 
-  const b = emptyPrescription(); b.farOD.sph = "-1,00"; b.farOD.add = "+2,00";
+  const b = emptyPrescription(); b.farOD.sph = "-1,00"; b.addOD = "+2,00";
   r = recommendFromPrescription(b);
   expect(r.category).toBe("multifocal");
 
@@ -47,7 +47,7 @@ test("home: preencher o grau indica multifocal, filtra a lista e abre o WhatsApp
   }).toPass({ timeout: 20000 });
 
   await page.getByTestId("rx-farOD-sph").fill("-1,00");
-  await page.getByTestId("rx-farOD-add").fill("+2,00");
+  await page.getByTestId("rx-addOD").fill("+2,00");
   await page.getByTestId("rx-feature-antirreflexo").check();
   await page.getByTestId("rx-submit").click();
   await expect(page.getByTestId("rx-result")).toContainText("multifocais");
@@ -55,6 +55,6 @@ test("home: preencher o grau indica multifocal, filtra a lista e abre o WhatsApp
   await expect(page.getByTestId("home-lens-type-switch").getByRole("button", { name: /Multifocal/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("home-lens-feature-filters").getByRole("button", { name: "Antirreflexo" })).toHaveAttribute("aria-pressed", "true");
   const href = decodeURIComponent((await page.getByTestId("rx-whatsapp").getAttribute("href"))!);
-  expect(href).toContain("ADD +2,00");
+  expect(href).toContain("Adição (ADD): O.D. +2,00");
   expect(href).toContain("multifocal");
 });

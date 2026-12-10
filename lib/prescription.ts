@@ -2,10 +2,10 @@ import type { LensFeatureFilter } from "@/lib/lenses-data";
 
 /** Um olho (ou uma distância) da receita; campos como o cliente digita (ex.: "-2,50"). */
 export interface RxEye { sph: string; cyl: string; axis: string; dp: string; add?: string }
-export interface Prescription { farOD: RxEye; farOE: RxEye; nearOD: RxEye; nearOE: RxEye }
+export interface Prescription { farOD: RxEye; farOE: RxEye; nearOD: RxEye; nearOE: RxEye; addOD: string; addOE: string }
 
 export const emptyEye = (): RxEye => ({ sph: "", cyl: "", axis: "", dp: "", add: "" });
-export const emptyPrescription = (): Prescription => ({ farOD: emptyEye(), farOE: emptyEye(), nearOD: emptyEye(), nearOE: emptyEye() });
+export const emptyPrescription = (): Prescription => ({ farOD: emptyEye(), farOE: emptyEye(), nearOD: emptyEye(), nearOE: emptyEye(), addOD: "", addOE: "" });
 
 /** "-2,50" / "+1.25" / "" -> número; vazio -> null; inválido -> NaN. */
 export function parseDiopter(input: string | undefined): number | null {
@@ -37,19 +37,22 @@ const hasAny = (e: RxEye) => [e.sph, e.cyl, e.axis].some((v) => (v ?? "").trim()
 export function recommendFromPrescription(rx: Prescription): Recommendation {
   const errors: string[] = [];
   const check = (label: string, e: RxEye) => {
-    const sph = parseDiopter(e.sph), cyl = parseDiopter(e.cyl), add = parseDiopter(e.add), axis = parseDiopter(e.axis);
+    const sph = parseDiopter(e.sph), cyl = parseDiopter(e.cyl), axis = parseDiopter(e.axis);
     if (Number.isNaN(sph) || (sph !== null && Math.abs(sph) > 20)) errors.push(`${label}: esférico inválido (use algo como -2,50).`);
     if (Number.isNaN(cyl) || (cyl !== null && Math.abs(cyl) > 10)) errors.push(`${label}: cilíndrico inválido (use algo como -0,75).`);
-    if (Number.isNaN(add) || (add !== null && (add < 0 || add > 4))) errors.push(`${label}: adição inválida (normalmente entre +0,75 e +3,50).`);
     if (Number.isNaN(axis) || (axis !== null && (axis < 0 || axis > 180))) errors.push(`${label}: eixo deve ficar entre 0 e 180.`);
     if (cyl !== null && cyl !== 0 && !Number.isNaN(cyl) && (axis === null || Number.isNaN(axis))) errors.push(`${label}: informe o eixo do cilíndrico.`);
   };
   check("Longe O.D.", rx.farOD); check("Longe O.E.", rx.farOE);
   check("Perto O.D.", rx.nearOD); check("Perto O.E.", rx.nearOE);
+  for (const [label, v] of [["Adição O.D.", rx.addOD], ["Adição O.E.", rx.addOE]] as const) {
+    const a = parseDiopter(v);
+    if (Number.isNaN(a) || (a !== null && (a < 0 || a > 4))) errors.push(`${label}: adição inválida (normalmente entre +0,75 e +3,50).`);
+  }
 
   const far = hasAny(rx.farOD) || hasAny(rx.farOE);
   const near = hasAny(rx.nearOD) || hasAny(rx.nearOE);
-  const adds = [rx.farOD.add, rx.farOE.add, rx.nearOD.add, rx.nearOE.add].map(parseDiopter).filter((v): v is number => v !== null && !Number.isNaN(v) && v > 0);
+  const adds = [rx.addOD, rx.addOE].map(parseDiopter).filter((v): v is number => v !== null && !Number.isNaN(v) && v > 0);
   if (!far && !near) errors.push("Preencha pelo menos o grau de um dos olhos.");
 
   const sphOf = (e: RxEye) => parseDiopter(e.sph);
@@ -90,10 +93,11 @@ export function recommendFromPrescription(rx: Prescription): Recommendation {
 }
 
 export function prescriptionSummary(rx: Prescription): string {
-  const f = (e: RxEye) => [e.sph && `Esf ${e.sph}`, e.cyl && `Cil ${e.cyl}`, e.axis && `Eixo ${e.axis}`, e.dp && `DP ${e.dp}`, e.add && `ADD ${e.add}`].filter(Boolean).join(", ");
+  const f = (e: RxEye) => [e.sph && `Esf ${e.sph}`, e.cyl && `Cil ${e.cyl}`, e.axis && `Eixo ${e.axis}`, e.dp && `DP ${e.dp}`].filter(Boolean).join(", ");
   return [["Longe O.D.", rx.farOD], ["Longe O.E.", rx.farOE], ["Perto O.D.", rx.nearOD], ["Perto O.E.", rx.nearOE]]
     .map(([l, e]) => (f(e as RxEye) ? `${l}: ${f(e as RxEye)}` : ""))
     .filter(Boolean)
+    .concat(rx.addOD || rx.addOE ? [`Adição (ADD): O.D. ${rx.addOD || "—"} · O.E. ${rx.addOE || "—"}`] : [])
     .join("\n");
 }
 
