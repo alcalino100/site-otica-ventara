@@ -58,3 +58,10 @@ test("home: preencher o grau indica multifocal, filtra a lista e abre o WhatsApp
   expect(href).toContain("Adição (ADD): O.D. +2,00");
   expect(href).toContain("multifocal");
 });
+
+test("título pergunta o grau e explica a dioptria", async ({ page }) => {
+  await page.addInitScript(consent);
+  await page.goto("/");
+  await expect(page.getByTestId("rx-title")).toHaveText("Qual é o seu grau?");
+  await expect(page.getByTestId("rx-subtitle")).toContainText("dioptria");
+});
