@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, Check, MessageCircle } from "lucide-react";
-import { emptyPrescription, prescriptionSummary, recommendFromPrescription, type Prescription, type Recommendation, type RxEye } from "@/lib/prescription";
+import { emptyPrescription, prescriptionSummary, recommendFromPrescription, toggleSign, type Prescription, type Recommendation, type RxEye } from "@/lib/prescription";
 import { LENS_FEATURE_FILTERS, type LensFeatureFilter } from "@/lib/lenses-data";
 
 type Row = { key: "farOD" | "farOE" | "nearOD" | "nearOE"; group: "Longe" | "Perto"; eye: "O.D." | "O.E." };
@@ -22,25 +22,40 @@ const COLS: Array<{ id: keyof RxEye; label: string; placeholder: string }> = [
 const FEATURES = LENS_FEATURE_FILTERS.filter((f) => f.id !== "sem-tratamento");
 
 const cleanInput = (v: string) => v.replace(/[^\d+\-.,]/g, "").slice(0, 6);
+/** O teclado numérico do celular não tem "−": esférico e cilíndrico ganham um botão de sinal (+/−). */
+const SIGNED: ReadonlyArray<keyof RxEye> = ["sph", "cyl"];
+const signLabel = (v: string) => (v.trim().startsWith("-") ? "−" : v.trim().startsWith("+") ? "+" : "±");
+const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Formulário de prescrição: indica o tipo de lente (e a espessura) e filtra a lista logo abaixo. */
 export function PrescriptionFinder({
   whatsappNumber,
   onApply,
+  onViewLenses,
 }: {
   whatsappNumber: string;
   onApply: (r: { category: "visao-simples" | "multifocal"; features: LensFeatureFilter[] }) => void;
+  /** Leva a pessoa até a lista de lentes indicadas (botão no aviso verde). */
+  onViewLenses?: () => void;
 }) {
   const [rx, setRx] = useState<Prescription>(emptyPrescription());
   const [features, setFeatures] = useState<LensFeatureFilter[]>([]);
   const [result, setResult] = useState<Recommendation | null>(null);
+  const resultRef = useRef<HTMLDivElement | HTMLUListElement | null>(null);
+
+  // Após calcular, o aviso (verde ou de erro) fica visível: no celular o teclado cobria a tela.
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+  }, [result]);
 
   const set = (row: "farOD" | "farOE" | "nearOD" | "nearOE", col: keyof RxEye, v: string) => setRx((p) => ({ ...p, [row]: { ...p[row], [col]: cleanInput(v) } }));
   const setAdd = (k: "addOD" | "addOE", v: string) => setRx((p) => ({ ...p, [k]: cleanInput(v) }));
+  const flipSign = (row: "farOD" | "farOE" | "nearOD" | "nearOE", col: keyof RxEye) => setRx((p) => ({ ...p, [row]: { ...p[row], [col]: toggleSign(p[row][col] ?? "") } }));
   const toggle = (id: LensFeatureFilter) => setFeatures((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    (document.activeElement as HTMLElement | null)?.blur?.(); // fecha o teclado do celular
     const r = recommendFromPrescription(rx);
     setResult(r);
     if (r.ok) onApply({ category: r.category, features });
@@ -73,18 +88,34 @@ export function PrescriptionFinder({
             {ROWS.filter((r) => r.group === group).map((r) => (
               <div key={r.key} className={`${GRID} py-1`}>
                 <span className="text-xs font-bold text-slate-800 sm:text-sm">{r.eye}</span>
-                {COLS.map((c) => (
-                  <input
-                    key={c.id}
-                    value={rx[r.key][c.id] ?? ""}
-                    onChange={(e) => set(r.key, c.id, e.target.value)}
-                    inputMode="decimal"
-                    placeholder={c.placeholder}
-                    aria-label={`${r.group} ${r.eye} ${c.label}`}
-                    data-testid={`rx-${r.key}-${c.id}`}
-                    className={input}
-                  />
-                ))}
+                {COLS.map((c) => {
+                  const signed = SIGNED.includes(c.id);
+                  const value = rx[r.key][c.id] ?? "";
+                  return (
+                    <div key={c.id} className="relative min-w-0">
+                      {signed && (
+                        <button
+                          type="button"
+                          onClick={() => flipSign(r.key, c.id)}
+                          aria-label={`Alternar sinal (+ ou −): ${r.group} ${r.eye} ${c.label}`}
+                          data-testid={`rx-${r.key}-${c.id}-sign`}
+                          className="absolute inset-y-0 left-0 z-10 flex w-6 items-center justify-center rounded-l-lg text-sm font-extrabold text-amber-700 active:scale-90 sm:w-8 sm:text-base"
+                        >
+                          {signLabel(value)}
+                        </button>
+                      )}
+                      <input
+                        value={value}
+                        onChange={(e) => set(r.key, c.id, e.target.value)}
+                        inputMode="decimal"
+                        placeholder={c.placeholder}
+                        aria-label={`${r.group} ${r.eye} ${c.label}`}
+                        data-testid={`rx-${r.key}-${c.id}`}
+                        className={signed ? `${input} pl-5 sm:pl-7` : input}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>
@@ -102,7 +133,7 @@ export function PrescriptionFinder({
           </div>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Receita de multifocal costuma trazer só a adição (ADD): preencha-a no campo próprio. Use vírgula ou ponto (ex.: -2,50).</p>
+      <p className="mt-2 text-[11px] text-slate-500">Receita de multifocal costuma trazer só a adição (ADD): preencha-a no campo próprio. Use vírgula ou ponto (ex.: -2,50). Toque no <b>±</b> de cada campo para escolher o sinal: <b>+</b> (positivo) ou <b>−</b> (negativo).</p>
 
       <div className="mt-4 sm:mt-6">
         <p className="text-sm font-bold text-slate-900 sm:text-lg">Escolha os recursos da sua lente:</p>
@@ -128,21 +159,29 @@ export function PrescriptionFinder({
       </div>
 
       {result && !result.ok && (
-        <ul role="alert" data-testid="rx-errors" className="mt-4 space-y-1 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <ul ref={resultRef as React.RefObject<HTMLUListElement>} role="alert" data-testid="rx-errors" className="mt-4 space-y-1 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {result.errors.map((m) => <li key={m}>{m}</li>)}
         </ul>
       )}
       {result?.ok && (
-        <div role="status" data-testid="rx-result" className="mt-4 space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-800">
+        <div ref={resultRef as React.RefObject<HTMLDivElement>} role="status" data-testid="rx-result" className="mt-4 space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-slate-800">
           <p className="flex items-start gap-2 font-semibold"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" />{result.categoryReason}</p>
           <p data-testid="rx-index"><b>Espessura sugerida: índice {result.suggestedIndex}.</b> {result.indexReason}{" "}
             {result.suggestedIndex !== "1.56" && <a href="/zentara#comprar" className="font-semibold text-violet-700 underline">Conheça as Zentara {result.suggestedIndex}</a>}
           </p>
           {result.notes.map((n) => <p key={n} className="text-xs text-slate-600">• {n}</p>)}
           <p className="text-xs text-slate-500">Mostramos abaixo as lentes indicadas. Esta é uma orientação inicial e não substitui a avaliação do nosso técnico nem a receita do oftalmologista.</p>
-          <a href={wa} target="_blank" rel="noopener noreferrer" data-testid="rx-whatsapp" className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white hover:bg-emerald-500">
-            <MessageCircle size={14} /> Confirmar com o técnico no WhatsApp
-          </a>
+          <p className="font-semibold text-emerald-800" data-testid="rx-scroll-hint">Role para baixo para ver as lentes indicadas para você, ou fale com o nosso técnico no WhatsApp.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {onViewLenses && (
+              <button type="button" onClick={onViewLenses} data-testid="rx-view-lenses" className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-slate-950 transition-all hover:bg-amber-300 active:scale-95">
+                Ver as lentes indicadas <ArrowDown size={14} />
+              </button>
+            )}
+            <a href={wa} target="_blank" rel="noopener noreferrer" data-testid="rx-whatsapp" className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white hover:bg-emerald-500">
+              <MessageCircle size={14} /> Confirmar com o técnico no WhatsApp
+            </a>
+          </div>
         </div>
       )}
     </form>
