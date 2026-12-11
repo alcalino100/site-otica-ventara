@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { emptyPrescription, parseAxis, parseDiopter, recommendFromPrescription, toggleSign } from "../lib/prescription";
+import { emptyPrescription, parseAxis, parseDiopter, recommendFromPrescription, recommendSimple, toggleSign } from "../lib/prescription";
 
 const consent = () => localStorage.setItem("ventara_cookie_consent", JSON.stringify({ necessary: true, analytics: false, marketing: false }));
 
@@ -40,6 +40,10 @@ test("home: preencher o grau indica multifocal, filtra a lista e abre o WhatsApp
   await page.goto("/");
   const form = page.getByTestId("prescription-finder");
   await form.scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await page.getByTestId("rx-mode-receita").click();
+    await expect(page.getByTestId("rx-table")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
   // clica de novo até a hidratação terminar
   await expect(async () => {
     await page.getByTestId("rx-submit").click();
@@ -94,6 +98,7 @@ test("celular: botão de sinal troca +/− e, após calcular, o aviso orienta ve
     await page.getByTestId("rx-submit").click();
     await expect(page.getByTestId("rx-errors")).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 20000 });
+  await page.getByTestId("rx-mode-receita").click();
   const field = page.getByTestId("rx-farOD-sph");
   await field.fill("2,50");
   await page.getByTestId("rx-farOD-sph-sign").click();
@@ -108,4 +113,31 @@ test("celular: botão de sinal troca +/− e, após calcular, o aviso orienta ve
   await expect(page.getByTestId("rx-errors")).toHaveCount(0);
   await expect(page.getByTestId("rx-scroll-hint")).toContainText("Role para baixo");
   await expect(page.getByTestId("rx-view-lenses")).toBeVisible();
+});
+
+test("caminho fácil: 3 passos sem digitar receita", () => {
+  expect(recommendSimple(null, null).ok).toBe(false);
+  const a = recommendSimple("ambos", "nao-sei");
+  expect(a.ok).toBe(true); expect(a.category).toBe("multifocal"); expect(a.suggestedIndex).toBe("1.56");
+  expect(recommendSimple("longe", "medio").suggestedIndex).toBe("1.67");
+  expect(recommendSimple("perto", "alto").suggestedIndex).toBe("1.74");
+  expect(recommendSimple("longe", "baixo").category).toBe("visao-simples");
+});
+
+test("home: jeito fácil (botões) indica multifocal e filtra a lista", async ({ page }) => {
+  await page.addInitScript(consent);
+  await page.goto("/");
+  await page.getByTestId("prescription-finder").scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await page.getByTestId("rx-submit").click();
+    await expect(page.getByTestId("rx-errors")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
+  await page.getByTestId("rx-need-ambos").click();
+  await page.getByTestId("rx-size-nao-sei").click();
+  await page.getByTestId("rx-feature-filtro-azul").check();
+  await page.getByTestId("rx-submit").click();
+  await expect(page.getByTestId("rx-result")).toContainText("multifocais");
+  await expect(page.getByTestId("home-lens-type-switch").getByRole("button", { name: /Multifocal/ })).toHaveAttribute("aria-pressed", "true");
+  const href = decodeURIComponent((await page.getByTestId("rx-whatsapp").getAttribute("href"))!);
+  expect(href).toContain("De longe e de perto");
 });
