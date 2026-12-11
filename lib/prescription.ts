@@ -117,3 +117,54 @@ export function prescriptionSummary(rx: Prescription): string {
 }
 
 export type { LensFeatureFilter };
+
+export type SimpleNeed = "longe" | "perto" | "ambos";
+export type SimpleSize = "baixo" | "medio" | "alto" | "nao-sei";
+
+export const SIMPLE_NEEDS: Array<{ id: SimpleNeed; title: string; hint: string }> = [
+  { id: "longe", title: "Ver de longe", hint: "TV, rua, dirigir, lousa" },
+  { id: "perto", title: "Ver de perto", hint: "Leitura, celular, costura" },
+  { id: "ambos", title: "De longe e de perto", hint: "Uso o mesmo óculos para tudo (multifocal)" },
+];
+export const SIMPLE_SIZES: Array<{ id: SimpleSize; title: string; hint: string }> = [
+  { id: "baixo", title: "Grau baixo ou médio", hint: "Até 4 graus" },
+  { id: "medio", title: "Grau alto", hint: "De 4 a 6 graus" },
+  { id: "alto", title: "Grau muito alto", hint: "Acima de 6 graus" },
+  { id: "nao-sei", title: "Não sei", hint: "O técnico confere para você" },
+];
+
+/** Caminho fácil (sem digitar receita): o que a pessoa precisa e o tamanho aproximado do grau. */
+export function recommendSimple(need: SimpleNeed | null, size: SimpleSize | null): Recommendation {
+  const errors: string[] = [];
+  if (!need) errors.push("Escolha como você precisa enxergar (de longe, de perto ou os dois).");
+  if (!size) errors.push("Escolha o tamanho do seu grau (ou \"Não sei\").");
+  const multifocal = need === "ambos";
+  const suggestedIndex = size === "alto" ? "1.74" : size === "medio" ? "1.67" : "1.56";
+  const indexReason = size === "alto"
+    ? "Grau muito alto: o índice 1.74 deixa a lente bem mais fina e leve."
+    : size === "medio"
+      ? "Grau alto: o índice 1.67 deixa a lente mais fina e leve."
+      : size === "nao-sei"
+        ? "Sem problema: nosso técnico confere seu grau e indica a espessura ideal."
+        : "Grau baixo/médio: o índice 1.56 atende bem, com ótimo custo-benefício.";
+  const notes: string[] = [];
+  if (multifocal) notes.push("Para multifocal, a altura de montagem (medida no seu rosto com a armação) é essencial. O técnico faz isso na loja.");
+  return {
+    ok: errors.length === 0,
+    errors,
+    category: multifocal ? "multifocal" : "visao-simples",
+    categoryReason: multifocal
+      ? "Para enxergar de longe e de perto com o mesmo óculos, indicamos lentes multifocais."
+      : need === "perto" ? "Para enxergar de perto, indicamos lentes de visão simples." : "Para enxergar de longe, indicamos lentes de visão simples.",
+    suggestedIndex,
+    indexReason,
+    worstPower: 0,
+    notes,
+  };
+}
+
+export function simpleSummary(need: SimpleNeed | null, size: SimpleSize | null): string {
+  const n = SIMPLE_NEEDS.find((x) => x.id === need)?.title ?? "—";
+  const s = SIMPLE_SIZES.find((x) => x.id === size);
+  return `Preciso enxergar: ${n}.\nTamanho do grau: ${s ? `${s.title} (${s.hint})` : "—"}.`;
+}

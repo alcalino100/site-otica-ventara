@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, Check, MessageCircle } from "lucide-react";
-import { emptyPrescription, prescriptionSummary, recommendFromPrescription, toggleSign, type Prescription, type Recommendation, type RxEye } from "@/lib/prescription";
+import { emptyPrescription, prescriptionSummary, recommendFromPrescription, recommendSimple, simpleSummary, SIMPLE_NEEDS, SIMPLE_SIZES, toggleSign, type Prescription, type Recommendation, type RxEye, type SimpleNeed, type SimpleSize } from "@/lib/prescription";
 import { LENS_FEATURE_FILTERS, type LensFeatureFilter } from "@/lib/lenses-data";
 
 type Row = { key: "farOD" | "farOE" | "nearOD" | "nearOE"; group: "Longe" | "Perto"; eye: "O.D." | "O.E." };
@@ -40,6 +40,9 @@ export function PrescriptionFinder({
 }) {
   const [rx, setRx] = useState<Prescription>(emptyPrescription());
   const [features, setFeatures] = useState<LensFeatureFilter[]>([]);
+  const [mode, setMode] = useState<"simples" | "receita">("simples");
+  const [need, setNeed] = useState<SimpleNeed | null>(null);
+  const [size, setSize] = useState<SimpleSize | null>(null);
   const [result, setResult] = useState<Recommendation | null>(null);
   const resultRef = useRef<HTMLDivElement | HTMLUListElement | null>(null);
 
@@ -56,14 +59,14 @@ export function PrescriptionFinder({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     (document.activeElement as HTMLElement | null)?.blur?.(); // fecha o teclado do celular
-    const r = recommendFromPrescription(rx);
+    const r = mode === "simples" ? recommendSimple(need, size) : recommendFromPrescription(rx);
     setResult(r);
     if (r.ok) onApply({ category: r.category, features });
   };
 
   const wa = result?.ok
     ? `https://wa.me/${whatsappNumber || "5518996155748"}?text=${encodeURIComponent(
-        `Olá! Preenchi minha receita no site e gostaria de ajuda para escolher a lente.\n\n${prescriptionSummary(rx)}\n\nIndicação do site: ${result.category === "multifocal" ? "multifocal" : "visão simples"}, índice ${result.suggestedIndex}.${features.length ? `\nRecursos desejados: ${features.map((f) => LENS_FEATURE_FILTERS.find((x) => x.id === f)?.label).join(", ")}.` : ""}`
+        `Olá! Usei o site e gostaria de ajuda para escolher a lente.\n\n${mode === "simples" ? simpleSummary(need, size) : prescriptionSummary(rx)}\n\nIndicação do site: ${result.category === "multifocal" ? "multifocal" : "visão simples"}, índice ${result.suggestedIndex}.${features.length ? `\nRecursos desejados: ${features.map((f) => LENS_FEATURE_FILTERS.find((x) => x.id === f)?.label).join(", ")}.` : ""}`
       )}`
     : "";
 
@@ -73,10 +76,45 @@ export function PrescriptionFinder({
     <form onSubmit={submit} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-8" data-testid="prescription-finder" aria-label="Qual é o seu grau? Prescrição de lentes">
       <div className="text-center">
         <h3 className="text-xl font-light text-slate-900 sm:text-4xl" data-testid="rx-title"><span className="font-bold">Qual é o seu grau?</span></h3>
-        <p className="mt-1 text-xs text-slate-500 sm:mt-2 sm:text-base" data-testid="rx-subtitle">Informe sua dioptria (o seu grau) para indicarmos as melhores lentes para você.</p>
+        <p className="mt-1 text-xs text-slate-500 sm:mt-2 sm:text-base" data-testid="rx-subtitle">Informe sua dioptria (o seu grau) para indicarmos as melhores lentes para você. É rapidinho: são só 3 passos.</p>
         <div className="mx-auto mt-3 h-0.5 w-16 bg-slate-900" />
       </div>
 
+      {mode === "simples" ? (
+        <div className="mt-5 space-y-5" data-testid="rx-simple">
+          <div>
+            <p className="text-sm font-bold text-slate-900 sm:text-lg"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-xs text-white">1</span>Como você precisa enxergar?</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {SIMPLE_NEEDS.map((o) => (
+                <button key={o.id} type="button" aria-pressed={need === o.id} onClick={() => setNeed(o.id)} data-testid={`rx-need-${o.id}`} className={`rounded-xl border p-3 text-left transition-colors ${need === o.id ? "border-amber-400 bg-amber-50 ring-2 ring-amber-200" : "border-slate-200 hover:border-amber-300"}`}>
+                  <span className="block text-sm font-bold text-slate-900 sm:text-base">{o.title}</span>
+                  <span className="block text-xs text-slate-500">{o.hint}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-slate-900 sm:text-lg"><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-xs text-white">2</span>Qual o tamanho do seu grau?</p>
+            <p className="text-xs text-slate-500">É o número da sua receita, ex.: -2,50. Se não souber, toque em &quot;Não sei&quot;.</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {SIMPLE_SIZES.map((o) => (
+                <button key={o.id} type="button" aria-pressed={size === o.id} onClick={() => setSize(o.id)} data-testid={`rx-size-${o.id}`} className={`rounded-xl border p-3 text-left transition-colors ${size === o.id ? "border-amber-400 bg-amber-50 ring-2 ring-amber-200" : "border-slate-200 hover:border-amber-300"}`}>
+                  <span className="block text-sm font-bold text-slate-900">{o.title}</span>
+                  <span className="block text-xs text-slate-500">{o.hint}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="text-center text-xs text-slate-500">
+            Tem a receita em mãos?{" "}
+            <button type="button" onClick={() => { setMode("receita"); setResult(null); }} className="font-semibold text-slate-900 underline" data-testid="rx-mode-receita">Digitar minha receita completa</button>
+          </p>
+        </div>
+      ) : (
+        <>
+          <p className="mt-4 text-center text-xs text-slate-500">
+            <button type="button" onClick={() => { setMode("simples"); setResult(null); }} className="font-semibold text-slate-900 underline" data-testid="rx-mode-simples">← Voltar para o jeito fácil</button>
+          </p>
       <div className="mt-5 rounded-2xl border border-slate-200 p-2 sm:p-4" data-testid="rx-table">
         <div className={`${GRID} pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-700 sm:text-xs`}>
           <span />
@@ -135,8 +173,11 @@ export function PrescriptionFinder({
       </div>
       <p className="mt-2 text-[11px] text-slate-500">Receita de multifocal costuma trazer só a adição (ADD): preencha-a no campo próprio. Use vírgula ou ponto (ex.: -2,50). Toque no <b>±</b> de cada campo para escolher o sinal: <b>+</b> (positivo) ou <b>−</b> (negativo).</p>
 
+        </>
+      )}
+
       <div className="mt-4 sm:mt-6">
-        <p className="text-sm font-bold text-slate-900 sm:text-lg">Escolha os recursos da sua lente:</p>
+        <p className="text-sm font-bold text-slate-900 sm:text-lg">{mode === "simples" && <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-xs text-white">3</span>}Escolha os recursos da sua lente:</p>
         <p className="text-xs text-slate-500 sm:text-sm">Mais conforto e proteção para o seu dia a dia.</p>
         <div className="mt-2 grid gap-2 sm:mt-3 sm:grid-cols-3 sm:gap-3">
           {FEATURES.map((f) => {
