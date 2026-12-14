@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { FlaskConical, Eye, Layers, ShieldCheck, Palette, Award, Zap, Clock, MessageCircle, ArrowRight, ArrowDown, CheckCircle2, SlidersHorizontal, Check } from "lucide-react";
@@ -17,6 +17,7 @@ import { DEFAULT_HOMOLOGATED_BRANDS, DEFAULT_PARTNER_LOGOS } from "@/lib/site-se
 import { HomologatedBrand, PartnerLogoItem, LensesSectionSettings } from "@/types/ecommerce";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import { PartnerLogosRibbon } from "@/components/sections/partner-logos-ribbon";
+import { PrescriptionFinder } from "@/components/sections/prescription-finder";
 import { PricePromo } from "@/components/ui/price-promo";
 import { ColoredLensesShowcase } from "@/components/sections/colored-lenses-showcase";
 
@@ -41,6 +42,7 @@ export function LensesCatalogView({ content = {} }: LensesCatalogViewProps) {
   const { cleanWhatsAppNumber } = useSiteSettings();
   const [activeCategory, setActiveCategory] = useState<LensCategory>("all");
   const [selectedFeatures, setSelectedFeatures] = useState<LensFeatureFilter[]>([]);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [lenses, setLenses] = useState<AdminLensItem[]>(DEFAULT_LENSES);
   const [homologatedBrands, setHomologatedBrands] = useState<HomologatedBrand[]>(DEFAULT_HOMOLOGATED_BRANDS);
   const [lensesSection, setLensesSection] = useState<LensesSectionSettings | null>(null);
@@ -251,6 +253,16 @@ export function LensesCatalogView({ content = {} }: LensesCatalogViewProps) {
 
       {/* 4. CATÁLOGO COM FILTROS DE ABAS EM PÍLULA E GRADE 2 COLUNAS NO MOBILE */}
       <section className="max-w-[1400px] mx-auto px-4 sm:px-8 lg:px-10 space-y-8">
+        {/* Prescrição: a pessoa informa o grau e a lista abaixo já vem filtrada */}
+        <PrescriptionFinder
+          whatsappNumber={cleanWhatsAppNumber}
+          onApply={({ category, features }) => {
+            setActiveCategory(category);
+            setSelectedFeatures(features);
+          }}
+          onViewLenses={() => gridRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}
+        />
+
         {/* Divisão principal: Visão Simples x Multifocal (clicar de novo volta para todas) */}
         <div className="space-y-3" data-testid="lens-type-switch">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -333,6 +345,7 @@ export function LensesCatalogView({ content = {} }: LensesCatalogViewProps) {
           </div>
         )}
 
+        <div ref={gridRef} className="scroll-mt-24" />
         {/* GRADE DE CARDS: RIGOROSAMENTE 2 COLUNAS NO MOBILE E 4 NO DESKTOP CONFORME MOCKUP */}
         {activeCategory !== "marcas" ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">

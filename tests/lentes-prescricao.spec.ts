@@ -142,3 +142,18 @@ test("home: jeito fácil (botões) indica multifocal e filtra a lista", async ({
   const href = decodeURIComponent((await page.getByTestId("rx-whatsapp").getAttribute("href"))!);
   expect(href).toContain("De longe e de perto");
 });
+
+test("/lentes: formulário do grau também aparece e filtra a lista da página", async ({ page }) => {
+  await page.addInitScript(consent);
+  await page.goto("/lentes");
+  await page.getByTestId("prescription-finder").scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await page.getByTestId("rx-submit").click();
+    await expect(page.getByTestId("rx-errors")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
+  await page.getByTestId("rx-need-ambos").click();
+  await page.getByTestId("rx-size-nao-sei").click();
+  await page.getByTestId("rx-submit").click();
+  await expect(page.getByTestId("rx-result")).toContainText("multifocais");
+  await expect(page.getByTestId("lens-type-switch").getByRole("button", { name: /Multifocal/ })).toHaveAttribute("aria-pressed", "true");
+});
