@@ -89,7 +89,7 @@ test("toggleSign alterna entre negativo e positivo", () => {
   expect(toggleSign("+2,50")).toBe("-2,50");
 });
 
-test("celular: botão de sinal troca +/− e, após calcular, o aviso orienta ver as lentes abaixo", async ({ page }) => {
+test("celular: botões +/− escolhem o sinal e, após calcular, o aviso orienta ver as lentes abaixo", async ({ page }) => {
   await page.addInitScript(consent);
   await page.goto("/");
   await page.getByTestId("prescription-finder").scrollIntoViewIfNeeded();
@@ -101,13 +101,14 @@ test("celular: botão de sinal troca +/− e, após calcular, o aviso orienta ve
   await page.getByTestId("rx-mode-receita").click();
   const field = page.getByTestId("rx-farOD-sph");
   await field.fill("2,50");
-  await page.getByTestId("rx-farOD-sph-sign").click();
+  await page.getByTestId("rx-farOD-sph-minus").click();
   await expect(field).toHaveValue("-2,50");
-  await page.getByTestId("rx-farOD-sph-sign").click();
+  await expect(page.getByTestId("rx-farOD-sph-minus")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("rx-farOD-sph-plus").click();
   await expect(field).toHaveValue("+2,50");
-  await page.getByTestId("rx-farOD-sph-sign").click();
+  await page.getByTestId("rx-farOD-sph-minus").click();
   await page.getByTestId("rx-farOD-cyl").fill("0,75");
-  await page.getByTestId("rx-farOD-cyl-sign").click();
+  await page.getByTestId("rx-farOD-cyl-minus").click();
   await page.getByTestId("rx-farOD-axis").fill("140");
   await page.getByTestId("rx-submit").click();
   await expect(page.getByTestId("rx-errors")).toHaveCount(0);
