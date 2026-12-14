@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, Check, MessageCircle } from "lucide-react";
-import { emptyPrescription, prescriptionSummary, recommendFromPrescription, recommendSimple, simpleSummary, SIMPLE_NEEDS, SIMPLE_SIZES, toggleSign, type Prescription, type Recommendation, type RxEye, type SimpleNeed, type SimpleSize } from "@/lib/prescription";
+import { emptyPrescription, prescriptionSummary, recommendFromPrescription, recommendSimple, simpleSummary, SIMPLE_NEEDS, SIMPLE_SIZES, type Prescription, type Recommendation, type RxEye, type SimpleNeed, type SimpleSize } from "@/lib/prescription";
 import { LENS_FEATURE_FILTERS, type LensFeatureFilter } from "@/lib/lenses-data";
 
 type Row = { key: "farOD" | "farOE" | "nearOD" | "nearOE"; group: "Longe" | "Perto"; eye: "O.D." | "O.E." };
@@ -24,7 +24,6 @@ const FEATURES = LENS_FEATURE_FILTERS.filter((f) => f.id !== "sem-tratamento");
 const cleanInput = (v: string) => v.replace(/[^\d+\-.,]/g, "").slice(0, 6);
 /** O teclado numérico do celular não tem "−": esférico e cilíndrico ganham um botão de sinal (+/−). */
 const SIGNED: ReadonlyArray<keyof RxEye> = ["sph", "cyl"];
-const signLabel = (v: string) => (v.trim().startsWith("-") ? "−" : v.trim().startsWith("+") ? "+" : "±");
 const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Formulário de prescrição: indica o tipo de lente (e a espessura) e filtra a lista logo abaixo. */
@@ -53,7 +52,7 @@ export function PrescriptionFinder({
 
   const set = (row: "farOD" | "farOE" | "nearOD" | "nearOE", col: keyof RxEye, v: string) => setRx((p) => ({ ...p, [row]: { ...p[row], [col]: cleanInput(v) } }));
   const setAdd = (k: "addOD" | "addOE", v: string) => setRx((p) => ({ ...p, [k]: cleanInput(v) }));
-  const flipSign = (row: "farOD" | "farOE" | "nearOD" | "nearOE", col: keyof RxEye) => setRx((p) => ({ ...p, [row]: { ...p[row], [col]: toggleSign(p[row][col] ?? "") } }));
+  const pickSign = (row: "farOD" | "farOE" | "nearOD" | "nearOE", col: keyof RxEye, sg: "+" | "-") => setRx((p) => ({ ...p, [row]: { ...p[row], [col]: sg + (p[row][col] ?? "").trim().replace(/^[+-]/, "") } }));
   const toggle = (id: LensFeatureFilter) => setFeatures((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   const submit = (e: React.FormEvent) => {
@@ -105,10 +104,13 @@ export function PrescriptionFinder({
               ))}
             </div>
           </div>
-          <p className="text-center text-xs text-slate-500">
-            Tem a receita em mãos?{" "}
-            <button type="button" onClick={() => { setMode("receita"); setResult(null); }} className="font-semibold text-slate-900 underline" data-testid="rx-mode-receita">Digitar minha receita completa</button>
-          </p>
+          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-center" data-testid="rx-receita-cta">
+            <p className="text-sm font-bold text-slate-900">Tem a receita em mãos?</p>
+            <button type="button" onClick={() => { setMode("receita"); setResult(null); }} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-slate-950 shadow-lg shadow-amber-300/50 transition-all hover:bg-amber-300 active:scale-95 motion-safe:animate-pulse sm:w-auto" data-testid="rx-mode-receita">
+              Digitar minha receita
+            </button>
+            <p className="mt-2 text-xs text-slate-600">Mais preciso: indicamos a lente e a espessura exatas para o seu grau.</p>
+          </div>
         </div>
       ) : (
         <>
@@ -132,15 +134,23 @@ export function PrescriptionFinder({
                   return (
                     <div key={c.id} className="relative min-w-0">
                       {signed && (
-                        <button
-                          type="button"
-                          onClick={() => flipSign(r.key, c.id)}
-                          aria-label={`Alternar sinal (+ ou −): ${r.group} ${r.eye} ${c.label}`}
-                          data-testid={`rx-${r.key}-${c.id}-sign`}
-                          className="absolute inset-y-0 left-0 z-10 flex w-6 items-center justify-center rounded-l-lg text-sm font-extrabold text-amber-700 active:scale-90 sm:w-8 sm:text-base"
-                        >
-                          {signLabel(value)}
-                        </button>
+                        <div className="mb-1 grid grid-cols-2 gap-0.5" role="group" aria-label={`Sinal: ${r.group} ${r.eye} ${c.label}`}>
+                          {(["+", "-"] as const).map((sg) => {
+                            const on = value.trim().startsWith(sg);
+                            return (
+                              <button
+                                key={sg}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => pickSign(r.key, c.id, sg)}
+                                data-testid={`rx-${r.key}-${c.id}-${sg === "+" ? "plus" : "minus"}`}
+                                className={`rounded-md border py-0.5 text-sm font-extrabold leading-none transition-colors sm:py-1 sm:text-base ${on ? "border-amber-400 bg-amber-400 text-slate-950" : "border-slate-200 bg-white text-slate-500"}`}
+                              >
+                                {sg === "+" ? "+" : "−"}
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
                       <input
                         value={value}
@@ -149,7 +159,7 @@ export function PrescriptionFinder({
                         placeholder={c.placeholder}
                         aria-label={`${r.group} ${r.eye} ${c.label}`}
                         data-testid={`rx-${r.key}-${c.id}`}
-                        className={signed ? `${input} pl-5 sm:pl-7` : input}
+                        className={input}
                       />
                     </div>
                   );
@@ -171,7 +181,7 @@ export function PrescriptionFinder({
           </div>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">Receita de multifocal costuma trazer só a adição (ADD): preencha-a no campo próprio. Use vírgula ou ponto (ex.: -2,50). Toque no <b>±</b> de cada campo para escolher o sinal: <b>+</b> (positivo) ou <b>−</b> (negativo).</p>
+      <p className="mt-2 text-[11px] text-slate-500">Receita de multifocal costuma trazer só a adição (ADD): preencha-a no campo próprio. Use vírgula ou ponto (ex.: -2,50). Em Esférico e Cilíndrico, toque em <b>+</b> ou <b>−</b> acima do campo, igual ao que está escrito na sua receita, e digite só o número.</p>
 
         </>
       )}
@@ -212,7 +222,8 @@ export function PrescriptionFinder({
           </p>
           {result.notes.map((n) => <p key={n} className="text-xs text-slate-600">• {n}</p>)}
           <p className="text-xs text-slate-500">Mostramos abaixo as lentes indicadas. Esta é uma orientação inicial e não substitui a avaliação do nosso técnico nem a receita do oftalmologista.</p>
-          <p className="font-semibold text-emerald-800" data-testid="rx-scroll-hint">Role para baixo para ver as lentes indicadas para você, ou fale com o nosso técnico no WhatsApp.</p>
+          <p className="font-semibold text-emerald-800" data-testid="rx-scroll-hint">Role para baixo para ver as lentes indicadas para você.</p>
+          <p className="rounded-xl bg-white/70 p-3 text-slate-800" data-testid="rx-tecnico">Quer ter certeza? Converse com o técnico óptico responsável da loja e mande sua receita para ele: ele confere tudo com você e indica a lente ideal.</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             {onViewLenses && (
               <button type="button" onClick={onViewLenses} data-testid="rx-view-lenses" className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-slate-950 transition-all hover:bg-amber-300 active:scale-95">
@@ -220,7 +231,7 @@ export function PrescriptionFinder({
               </button>
             )}
             <a href={wa} target="_blank" rel="noopener noreferrer" data-testid="rx-whatsapp" className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white hover:bg-emerald-500">
-              <MessageCircle size={14} /> Confirmar com o técnico no WhatsApp
+              <MessageCircle size={14} /> Falar com o técnico e enviar a receita
             </a>
           </div>
         </div>
